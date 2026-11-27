@@ -7,15 +7,14 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from build import HERE, ROOT, tool, masm_source
+from build import HERE, ROOT, tool, masm_source, watcom_host_directory
 from music import flight_header
 
 
 def build_renderer(build, assembler=None, linker=None, watcom=None):
     watcom=Path(watcom or os.environ.get('WATCOM32',build/'toolchain/watcom')).resolve()
-    candidates=[watcom/'armo64/wcc386',watcom/'binl64/wcc386',watcom/'binl/wcc386']
-    compiler=next((p for p in candidates if p.is_file()),None)
-    if compiler is None:
+    compiler=watcom/watcom_host_directory()/'wcc386'
+    if not compiler.is_file():
         raise SystemExit('Set WATCOM32 to a native Open Watcom installation with wcc386, h/, lib386/ and binw/dos32a.exe')
     assembler=assembler or tool('jwasm');linker=linker or tool('wlink')
     out=build/'renderer32';out.mkdir(parents=True,exist_ok=True)

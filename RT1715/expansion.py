@@ -15,7 +15,7 @@ import subprocess
 
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
-from build import HERE, ROOT, tool, masm_source
+from build import HERE, ROOT, tool, masm_source, watcom_host_directory
 from music import timeline, module_archive
 
 CONFIG = HERE/'assets/robotron/expansion.json'
@@ -270,8 +270,8 @@ def build(args):
               'post':write_schedule(dos/'POST.TIM',POST) if args.cut=='extended' else [],
               'source_sha256':digest(output/'source.json')}
     watcom=HERE/'build/toolchain/watcom'
-    compiler=next((watcom/p for p in ('armo64/wcc386','binl64/wcc386','binl/wcc386') if (watcom/p).is_file()),None)
-    if compiler is None:raise ValueError('Install the native protected-mode toolchain first')
+    compiler=watcom/watcom_host_directory()/'wcc386'
+    if not compiler.is_file():raise ValueError('Install the native protected-mode toolchain first')
     assembler=tool('jwasm');linker=tool('wlink')
     for name in ['FX']+(['POST'] if args.cut=='extended' else []):
         subprocess.run([str(compiler),'-zq','-bt=dos','-mf','-3r','-ot','-s','-ecc',f'-i={watcom/"h"}',

@@ -43,7 +43,7 @@ def main():
     out=build.HERE/'build/pm-tests';out.mkdir(exist_ok=True)
     source=build.HERE/'build/renderer32'
     watcom=Path(os.environ.get('WATCOM32',build.HERE/'build/toolchain/watcom'))
-    cc=next(p for p in (watcom/'armo64/wcc386',watcom/'binl64/wcc386') if p.exists())
+    cc=watcom/build.watcom_host_directory()/'wcc386'
     rng=random.Random(1715);cases=[]
     while len(cases)<2000:
         a=rng.randint(-2147483648,2147483647);b=rng.randint(-2147483648,2147483647)

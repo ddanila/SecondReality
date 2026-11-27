@@ -1,36 +1,59 @@
-#!/usr/bin/env python3
-"""Install the verified native Watcom snapshot locally; never run guest tools."""
+"""Install the checksum-pinned upstream Open Watcom protected-mode toolchain."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
+import shutil
 import tarfile
-import urllib.request
+import tempfile
+from urllib.request import urlopen
 
-SHA256='f1dfab2b4ab082fc5a235fc651c1643e23250e490d620057697a9e9aaef02d44'
-URL='https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz'
+from build import watcom_host_directory
+
+URL = "https://github.com/open-watcom/open-watcom-v2/releases/download/2026-11-01-Build/ow-snapshot.tar.xz"
+SHA256 = "89e90b7544cf3ea4a38124ec4c104a5027f31101405d7115c3f833daa465bb48"
+
+
+def verify(path):
+    with path.open("rb") as archive:
+        if hashlib.file_digest(archive, "sha256").hexdigest() != SHA256:
+            raise SystemExit(f"Open Watcom checksum mismatch: {path}")
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--archive',type=Path,help='Previously downloaded 2026-10-14 snapshot')
-    args=parser.parse_args()
-    root=Path(__file__).resolve().parent/'build/toolchain';root.mkdir(parents=True,exist_ok=True)
-    archive=args.archive or root/'ow-snapshot.tar.xz'
-    if not archive.exists():
-        if args.archive:parser.error('Archive does not exist')
-        print('Downloading Open Watcom snapshot (about 150 MB)...',flush=True)
-        urllib.request.urlretrieve(URL,archive)
-    if hashlib.sha256(archive.read_bytes()).hexdigest()!=SHA256:
-        raise SystemExit('Snapshot checksum differs from the tested 2026-10-14 build. Supply that archive with --archive, or install Open Watcom separately and set WATCOM32. No files extracted.')
-    destination=root/'watcom';destination.mkdir(exist_ok=True)
-    with tarfile.open(archive) as tar:
-        for member in tar:
-            name=Path(member.name)
-            if name.is_absolute() or '..' in name.parts:raise ValueError('Unsafe archive path')
-            if not name.parts:continue
-            if name.parts[0] not in ('armo64','binl64','lib386','h') and str(name) not in ('binw/dos32a.exe',):continue
-            if not (member.isfile() or member.isdir()):continue
-            tar.extract(member,destination)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, help="Use a previously downloaded pinned archive")
+    args = parser.parse_args()
+    archive = args.archive
+    if archive is None:
+        cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+        archive = cache / "open-watcom" / SHA256 / "ow-snapshot.tar.xz"
+        if not archive.exists():
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=archive.parent) as stage:
+                download = Path(stage) / "download"
+                with urlopen(URL, timeout=120) as source, download.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+                verify(download)
+                download.replace(archive)
+    verify(archive)
+    destination = Path(__file__).resolve().parent / "build/toolchain/watcom"
+    destination.mkdir(parents=True, exist_ok=True)
+    host = watcom_host_directory()
+    with tarfile.open(archive, "r|xz") as package:
+        for member in package:
+            name = Path(member.name)
+            if name.is_absolute() or ".." in name.parts:
+                raise ValueError("Unsafe archive path")
+            if name.parts and (name.parts[0] in (host, "lib386", "h") or
+                               str(name) == "binw/dos32a.exe"):
+                if member.isfile() or member.isdir():
+                    package.extract(member, destination, filter="data")
+    for name in (f"{host}/wcc386", "binw/dos32a.exe", "h/stdio.h", "lib386/dos/clib3r.lib"):
+        if not (destination / name).is_file():
+            raise SystemExit(f"Incomplete toolchain: {name}")
     print(destination)
 
-if __name__=='__main__':main()
+
+if __name__ == "__main__":
+    main()

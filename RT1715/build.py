@@ -88,6 +88,15 @@ dis_oldint dd   ?""")
     return "\n".join(lines) + "\n"
 
 
+def watcom_host_directory():
+    hosts = {("Linux", "x86_64"): "binl64", ("Linux", "i686"): "binl",
+             ("Darwin", "arm64"): "armo64", ("Darwin", "x86_64"): "bino64"}
+    host = hosts.get((platform.system(), platform.machine()))
+    if host is None:
+        raise SystemExit("Unsupported Open Watcom build host")
+    return host
+
+
 def tool(value):
     found = shutil.which(value)
     # Reuse the native toolchain in a sibling msdos checkout when available.

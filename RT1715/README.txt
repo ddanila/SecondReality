@@ -634,10 +634,10 @@ Host toolchain setup (no compiler runs inside DOS):
     python3 RT1715/setup_pm.py
     RT1715/build/host-python/bin/python RT1715/build.py --robotron
 
-setup_pm.py extracts the official Open Watcom 2026-10-14 snapshot locally into
+setup_pm.py extracts the official Open Watcom 2026-11-01-Build snapshot locally into
 build/toolchain/watcom. Verified archive SHA-256:
-f1dfab2b4ab082fc5a235fc651c1643e23250e490d620057697a9e9aaef02d44
-The upstream Current-build URL changes; the script refuses another checksum.
+89e90b7544cf3ea4a38124ec4c104a5027f31101405d7115c3f833daa465bb48
+The dated download is cached under ${XDG_CACHE_HOME:-$HOME/.cache}/open-watcom.
 Use --archive /path/to/ow-snapshot.tar.xz to supply the tested archive, or set
 WATCOM32 to an existing native distribution containing wcc386, h/, lib386/ and
 binw/dos32a.exe. No sibling checkout is modified. Toolchain hashes are written
